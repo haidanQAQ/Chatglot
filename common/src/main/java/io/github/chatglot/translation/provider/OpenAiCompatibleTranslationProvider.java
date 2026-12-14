@@ -38,7 +38,7 @@ public final class OpenAiCompatibleTranslationProvider implements TranslationPro
         );
         JsonObject payload = chatCompletions
             ? buildChatCompletionsPayload(request, model, config.openaiCompatibleReasoningEffort)
-            : buildOpenResponsesPayload(request, model);
+            : buildOpenResponsesPayload(request, model, config.openaiCompatibleReasoningEffort);
 
         HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(endpoint)
             .timeout(Duration.ofSeconds(config.requestTimeoutSeconds))
@@ -65,11 +65,23 @@ public final class OpenAiCompatibleTranslationProvider implements TranslationPro
         }
     }
 
-    private static JsonObject buildOpenResponsesPayload(TranslationRequest request, String model) {
+    private static JsonObject buildOpenResponsesPayload(
+        TranslationRequest request,
+        String model,
+        String reasoningEffort
+    ) {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", model);
         payload.addProperty("instructions", SYSTEM_PROMPT);
         payload.addProperty("input", TranslationPromptBuilder.buildStandardPrompt(request));
+        if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+            // OpenResponses is the default protocol, so the effort selector must work here too, not only
+            // for Chat Completions. This format nests the value as reasoning.effort instead of the flat
+            // reasoning_effort used by Chat Completions.
+            JsonObject reasoning = new JsonObject();
+            reasoning.addProperty("effort", reasoningEffort.trim());
+            payload.add("reasoning", reasoning);
+        }
         return payload;
     }
 
